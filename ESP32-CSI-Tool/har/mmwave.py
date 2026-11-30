@@ -18,22 +18,17 @@ against a tape before quoting it in centimetres.
 Why this exists: the radar sees a *still* person (micro-motion), which CSI on
 this link cannot (DATA.md section 7). It is an independent label for every CSI
 capture, not ground truth -- it has its own false triggers (fans, curtains).
-
-    csi_env/bin/python har/mmwave.py --port /dev/cu.usbserial-XXXX --duration 20
+To check the radar on hardware, ``har/mesh_record.py`` prints radar counts per port.
 """
 
 from __future__ import annotations
 
-import argparse
 import dataclasses
 import re
 import struct
-import sys
-import time
 
 REPORT_HEAD = bytes.fromhex("F4F3F2F1")
 REPORT_TAIL = bytes.fromhex("F8F7F6F5")
-ACK_HEAD = bytes.fromhex("FDFCFBFA")
 _MAC_RE = re.compile(r"^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$")
 
 
@@ -75,48 +70,3 @@ def parse_line(line: str) -> Reading | None:
     present, distance = struct.unpack_from("<BH", body, 0)
     energy = struct.unpack_from(f"<{(length - 3) // 2}H", body, 3)
     return Reading(t_us, bool(present), distance, energy, source)
-
-
-def is_ack(line: str) -> bool:
-    parts = line.strip().split(",")
-    return len(parts) == 3 and parts[0] == "MMWAVE" and parts[2].upper().startswith(ACK_HEAD.hex().upper())
-
-
-def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Live check: radar readings and CSI rows from one port.")
-    ap.add_argument("--port", required=True)
-    ap.add_argument("--baud", type=int, default=460800)
-    ap.add_argument("--duration", type=float, default=20.0)
-    args = ap.parse_args(argv)
-
-    import serial  # pyserial; imported here so parse_line needs no hardware deps
-
-    counts = {"csi": 0, "mmwave": 0, "ack": 0, "bad_mmwave": 0}
-    with serial.Serial(args.port, args.baud, timeout=0.5) as ser:
-        end = time.time() + args.duration
-        while time.time() < end:
-            line = ser.readline().decode("ascii", errors="replace")
-            if line.startswith("CSI_DATA,"):
-                counts["csi"] += 1
-            elif line.startswith("MMWAVE,"):
-                r = parse_line(line)
-                if r:
-                    counts["mmwave"] += 1
-                    print(f"{'PRESENT' if r.present else 'absent '}  dist={r.distance:4d}  "
-                          f"energy={' '.join(f'{e:5d}' for e in r.energy)}")
-                elif is_ack(line):
-                    counts["ack"] += 1
-                else:
-                    counts["bad_mmwave"] += 1
-    d = args.duration
-    print(f"\n{d:.0f} s: CSI {counts['csi'] / d:.1f}/s, radar {counts['mmwave'] / d:.1f}/s, "
-          f"acks {counts['ack']}, undecodable radar lines {counts['bad_mmwave']}")
-    if counts["mmwave"] == 0:
-        print("No radar reports. Check: TX->GPIO16, RX->GPIO17, 3V3, GND; firmware reflashed.",
-              file=sys.stderr)
-        return 1
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

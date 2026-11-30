@@ -27,7 +27,6 @@ def test_rejects_bad_length_tail_and_acks():
     assert mmwave.parse_line(f"MMWAVE,1,{good[:8]}FF00{good[12:]}") is None  # wrong length
     ack = "FDFCFBFA0400120100000403" + "0201"
     assert mmwave.parse_line(f"MMWAVE,1,{ack}") is None
-    assert mmwave.is_ack(f"MMWAVE,1,{ack}")
     assert mmwave.parse_line("MMWAVE,x,zz") is None
     assert mmwave.parse_line("CSI_DATA,PASSIVE,...") is None
 

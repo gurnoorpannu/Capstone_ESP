@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import collections
 import dataclasses
+import datetime as dt
 import time
 
 import numpy as np
@@ -45,8 +46,6 @@ import mmwave
 import presence_events as pev
 
 STEP_S = 0.5           # detector cadence; the validated defaults assumed 0.5 s
-WINDOW_S = 4.0         # rank window, as in the counting path
-MIN_FRAMES = 40        # kept for the page's "too few frames" (10/s x 4 s)
 # Every reading uses exactly N_FRAMES frames, however long they took to arrive.
 # effective_rank falls with the number of frames even in an empty room
 # (measured 2026-12-01, empty recording thinned: 36/s -> 33.8, 20/s -> 29.3,
@@ -114,7 +113,7 @@ class Link:
 
 class MeshEngine:
     def __init__(self, expected_nodes: int = 3, mode: str = "live",
-                 step_s: float = STEP_S, window_s: float = WINDOW_S,
+                 step_s: float = STEP_S,
                  profile: dict | None = None):
         # A calibration is only valid for the reading it was made with: one
         # from 4 s time windows would compare different quantities.
@@ -131,7 +130,6 @@ class MeshEngine:
         self.expected_nodes = expected_nodes
         self.mode = mode
         self.step_s = step_s
-        self.window_s = window_s
         self.links: dict = {}
         self.nodes: dict = {}              # mac -> {"port", "last_rx", "last_tx"}
         self.port_node: dict = {}          # port -> receiver mac
@@ -404,8 +402,7 @@ class MeshEngine:
         if self.profile:
             age = None
             try:
-                import datetime as _dt
-                age = (now - _dt.datetime.fromisoformat(self.profile["created"]).timestamp()) / 60
+                age = (now - dt.datetime.fromisoformat(self.profile["created"]).timestamp()) / 60
             except (KeyError, ValueError):
                 pass
             calibration = {

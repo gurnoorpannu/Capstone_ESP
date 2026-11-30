@@ -952,7 +952,7 @@ const esc = v => String(v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 // ---------------------------------------------------------------- sensors panel
 const HISTORY = 240;            // 2 minutes at the server's 0.5 s cadence
 const ENTER_Z = 3.0;            // presence_events.ENTER_Z: a link's motion threshold
-const STARVED_RATE = 10;        // frames/s: mesh_engine.MIN_FRAMES (40) per 4 s window
+const STARVED_RATE = 10;        // frames/s: below this, 64 frames take over 6 s (mesh_engine.MAX_SPAN_S)
 let hist = [];
 let lastUptime = -1;
 
